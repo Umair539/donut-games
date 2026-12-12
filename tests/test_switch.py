@@ -257,8 +257,8 @@ def test_an_eight_straight_away_with_two_players_comes_back_round():
 
 # ---- playing a card that doesn't go
 
-def test_mistakes_allowed_by_default():
-    assert Switch.validate_settings({})["mistakes"] == "keep"
+def test_mistakes_not_allowed_by_default():
+    assert Switch.validate_settings({})["mistakes"] == "blocked"
 
 
 def test_a_wrong_first_card_goes_back_and_costs_one():

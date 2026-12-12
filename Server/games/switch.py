@@ -102,14 +102,14 @@ class Switch(BaseGame):
                       "the next 2 players."},
          ]},
         {"key": "mistakes", "label": "Playing a card that doesn't go", "type": "choice",
-         "default": KEEP, "options": [
+         "default": BLOCKED, "options": [
+             {"value": BLOCKED, "label": "Not allowed",
+              "help": "Only cards that go can be picked, so nobody makes a mistake."},
              {"value": KEEP, "label": "Allowed, good cards stay",
               "help": "Cards aren't greyed out. A wrong card goes back in your hand and you pick "
                       "up 1, plus any attack you were facing. Cards before it stay played."},
              {"value": UNDO, "label": "Allowed, whole play comes back",
               "help": "The same, but every card you tried to play goes back in your hand."},
-             {"value": BLOCKED, "label": "Not allowed",
-              "help": "Only cards that go can be picked, so nobody makes a mistake."},
          ]},
         {"key": "force_play", "label": "Must play if you can", "type": "bool",
          "default": False},
@@ -125,7 +125,7 @@ class Switch(BaseGame):
         return cls(num_players, **settings)
 
     def __init__(self, players, hand_size=7, jack_penalty=7, decks=1, eights=STACK,
-                 mistakes=KEEP, force_play=False, play_on=False, call_penalty=False,
+                 mistakes=BLOCKED, force_play=False, play_on=False, call_penalty=False,
                  timer=False, turn_seconds=20, rng=None):
         if not _is_int(players) or not self.min_players <= players <= self.max_players:
             raise GameError(f"Need {self.min_players} to {self.max_players} players")

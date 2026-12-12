@@ -172,7 +172,7 @@ def moves(game, limit=PLAY_LIMIT):
         else:
             actions.append({"type": "play", "cards": cards})
     if can_draw(game):
-        actions.append({"type": "draw"})
+        actions.append({"type": "draw", "end": True})  # no pause to call after picking up
     return actions
 
 

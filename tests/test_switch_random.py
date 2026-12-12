@@ -100,7 +100,7 @@ def try_invalid(game, rng):
     hand = game.hands[p]
     missing = next(c for c in new_deck() if c not in hand)
     action = rng.choice([
-        (other, {"type": "draw"}),
+        (other, {"type": "draw", "end": True}),
         (other, {"type": "call"}),
         (p, {"type": "dance"}),
         (p, "draw"),
@@ -171,7 +171,7 @@ def play_game(seed, stats):
             kind, cards = "draw", None
         if kind == "draw" and game.force and not game.pending and any(map(game.can_start, hand)):
             with pytest.raises(GameError):  # must play if you can
-                game.apply(p, {"type": "draw"})
+                game.apply(p, {"type": "draw", "end": True})
             kind, cards = "play", random_run(game, hand, rng)
         if kind == "draw" and rng.random() < 0.1:
             kind = "timeout"
@@ -200,7 +200,7 @@ def play_game(seed, stats):
                 action["suit"] = rng.choice(SUITS)
             game.apply(p, action)
         elif kind == "draw":
-            game.apply(p, {"type": "draw"})
+            game.apply(p, {"type": "draw", "end": True})
         else:
             game.timeout(p)
 

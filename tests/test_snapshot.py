@@ -43,7 +43,7 @@ def random_switch_moves(game, rng, moves):
             else:
                 if rng.random() < 0.2:
                     game.apply(player, {"type": "call"})
-                game.apply(player, {"type": "draw"})
+                game.apply(player, {"type": "draw", "end": True})
         except GameError:
             game.timeout(player)
 
@@ -486,7 +486,7 @@ def test_game_carries_on_after_a_restart(snapshot_path):
 
             # whoever's turn it is can play on
             mover = p1 if turn == 1 else p2
-            act(mover, type="draw")
+            act(mover, type="draw", end=True)
             assert recv(p1, "state")["data"]["turn"] != turn
 
 

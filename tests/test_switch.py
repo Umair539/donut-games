@@ -36,7 +36,7 @@ def play(game, *cards, suit=None):
 
 
 def draw(game):
-    game.apply(game.turn, {"type": "draw"})
+    game.apply(game.turn, {"type": "draw", "end": True})
 
 
 # ---- dealing and settings
@@ -424,7 +424,7 @@ def test_play_on_for_places():
     assert not game.over and game.places == [1] and game.winner is None
     assert game.turn == 2
     with pytest.raises(GameError):
-        game.apply(1, {"type": "draw"})  # out players only watch
+        game.apply(1, {"type": "draw", "end": True})  # out players only watch
     play(game, "3S")
     call(game)
     play(game, "3H")
@@ -500,6 +500,55 @@ def test_draw_one_and_pass():
     game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S"], called=False)
     draw(game)
     assert game.hands[1] == ["9C", "3S"] and game.turn == 2
+
+
+def test_picking_up_waits_so_you_can_call_on_what_you_got():
+    game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S"], called=False)
+    game.apply(1, {"type": "draw"})
+    assert game.hands[1] == ["9C", "3S"] and game.turn == 1 and game.view(1)["drawn"]
+    with pytest.raises(GameError):
+        play(game, "9C")  # picking up was the move
+    with pytest.raises(GameError):
+        game.apply(1, {"type": "draw"})
+    game.apply(1, {"type": "call"})  # calling ends the turn, there's nothing else to do
+    assert game.turn == 2 and game.called == {1} and not game.drawn
+
+
+def test_done_ends_the_turn_after_picking_up():
+    game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S"], called=False)
+    with pytest.raises(GameError):
+        game.apply(1, {"type": "done"})  # nothing picked up yet
+    game.apply(1, {"type": "draw"})
+    game.apply(1, {"type": "done"})
+    assert game.turn == 2 and game.called == set()
+
+
+def test_no_wait_after_picking_up_with_a_call_already_made():
+    game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S"], called=False)
+    game.apply(1, {"type": "call"})
+    game.apply(1, {"type": "draw"})
+    assert game.turn == 2 and game.called == {1}
+
+
+def test_picking_up_an_attack_waits_too():
+    game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S", "4S"], called=False)
+    game.pending = {"kind": "two", "count": 2}
+    game.apply(1, {"type": "draw"})
+    assert len(game.hands[1]) == 3 and game.turn == 1 and game.drawn
+
+
+def test_running_out_of_time_after_picking_up_ends_the_turn():
+    game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S", "4S"], called=False)
+    game.apply(1, {"type": "draw"})
+    game.timeout(1)
+    assert game.turn == 2 and game.hands[1] == ["9C", "4S"]
+
+
+def test_the_wait_after_picking_up_survives_a_restart():
+    game = setup(hands={1: ["9C"], 2: ["9D"]}, pile=["3S"], called=False)
+    game.apply(1, {"type": "draw"})
+    restored = Switch.restore(game.snapshot())
+    assert restored.drawn and restored.copy().drawn
 
 
 def test_force_play():

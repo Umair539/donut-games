@@ -124,7 +124,8 @@
     const draw = () => {
       if (!myTurn() || mustPlay(ctx.data) || root.classList.contains("busy")) return;
       root.classList.add("busy"); // cleared by the next render, a state or an error
-      send({ type: "draw" });
+      // after picking up, the same button ends the turn
+      send({ type: ctx.data.drawn ? "done" : "draw" });
     };
     q("[data-call]").addEventListener("click", () => {
       if (!myTurn() || ctx.data.calling || root.classList.contains("busy")) return;
@@ -132,7 +133,9 @@
       send({ type: "call" });
     });
     q("[data-draw]").addEventListener("click", draw);
-    q("[data-pile]").addEventListener("click", draw);
+    q("[data-pile]").addEventListener("click", () => {
+      if (!ctx.data.drawn) draw();
+    });
     q("[data-play]").addEventListener("click", () => {
       if (!selected.length || root.classList.contains("busy")) return;
       const hand = sortHand(ctx.data.hand);
@@ -264,6 +267,7 @@
   }
 
   function hint(g) {
+    if (g.drawn) return "press Cards! if you can go out next turn, or Done";
     if (mustPlay(g)) return "pick cards to play (you must play if you can)";
     if (!g.pending) return "pick cards to play, or pick up";
     if (g.pending.kind === "skip") return "play an 8 or miss your turn";
@@ -286,12 +290,13 @@
         button.append(cardImg(image(card), label(card)));
         const order = selected.indexOf(i);
         // when the host allows mistakes, spotting what goes is up to you
-        const pickable = turn && order === -1 && (g.mistakes !== "blocked" ||
+        // after picking up, the turn is only for calling cards
+        const pickable = turn && !g.drawn && order === -1 && (g.mistakes !== "blocked" ||
           (last === null ? canStart(card, g) : connects(last, card)));
         if (order !== -1) {
           button.classList.add("selected");
           button.append(el("span", "sw-order", String(order + 1)));
-        } else if (turn && !pickable) {
+        } else if (turn && !g.drawn && !pickable) {
           button.classList.add("dim");
         }
         button.disabled = !turn;
@@ -313,8 +318,9 @@
     }
 
     const play = q("[data-play]");
-    play.disabled = !turn || !selected.length || (endsOnAce && !chosenSuit);
+    play.disabled = !turn || g.drawn || !selected.length || (endsOnAce && !chosenSuit);
     play.textContent = selected.length > 1 ? `Play ${selected.length}` : "Play";
+    play.hidden = turn && g.drawn; // only Cards! or Done after picking up
     q("[data-clear]").hidden = !selected.length;
 
     const call = q("[data-call]");
@@ -322,9 +328,10 @@
     call.textContent = turn && g.calling ? "Called!" : "Cards!";
 
     const draw = q("[data-draw]");
-    draw.disabled = !turn || mustPlay(g);
-    q("[data-pile]").disabled = draw.disabled;
-    if (g.pending && g.pending.kind === "skip") draw.textContent = "Miss turn";
+    draw.disabled = !turn || (!g.drawn && mustPlay(g));
+    q("[data-pile]").disabled = draw.disabled || g.drawn;
+    if (turn && g.drawn) draw.textContent = "Done";
+    else if (g.pending && g.pending.kind === "skip") draw.textContent = "Miss turn";
     else if (g.pending) draw.textContent = `Pick up ${g.pending.count}`;
     else draw.textContent = "Pick up";
   }
@@ -364,6 +371,7 @@
       {
         list: [
           "Press the red Cards! button the turn before you go out. Forget, and you pick up 1 instead.",
+          "After you pick up, you can still press Cards! if the new cards let you go out next turn. Otherwise press Done.",
           "You can't finish on an A, 2, 8, J, Q or K: you pick up 1 instead.",
           "Being skipped by an 8 doesn't use up your call. If the host chose it, calling and not going out costs 1.",
         ],

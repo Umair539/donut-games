@@ -74,7 +74,7 @@ def test_finds_every_play():
 def test_draw_allowed_when_the_game_allows_it():
     for game in random_games(20):
         try:
-            game.copy().apply(game.turn, {"type": "draw"})
+            game.copy().apply(game.turn, {"type": "draw", "end": True})
             allowed = True
         except GameError:
             allowed = False
@@ -141,7 +141,7 @@ def test_reshuffled_cards_are_in_the_pile():
     game.discard = ["2H", "3H", "4H", "7S"]
     game.suit, game.turn, game.pile = "S", 2, []
     game._start_history()
-    game.apply(2, {"type": "draw"})  # the discards go back in, then 2 picks one up
+    game.apply(2, {"type": "draw", "end": True})  # the discards go back in, then 2 picks one up
     assert game.history[0] == ("shuffle", ("2H", "3H", "4H"), 1)
     old = [slot for slot in beliefs(game, 1)[2] if slot]
     assert len(old) == 2  # 9♣ and Q♠ can't be any of them, the new card can
@@ -156,7 +156,7 @@ def test_reshuffle_with_two_decks_leaves_the_other_copy():
     game.discard = ["2H", "3H", "3H", "7S"]
     game.suit, game.turn, game.pile = "S", 2, []
     game._start_history()
-    game.apply(2, {"type": "draw"})
+    game.apply(2, {"type": "draw", "end": True})
     rules = [r for slot in beliefs(game, 1)[2] for r in slot if len(r) > 3]
     assert rules and all(r[3] == {"3H"} for r in rules)  # the other 2♥ could be in a hand
 
@@ -167,10 +167,10 @@ def test_pick_up_under_must_play():
     game.discard, game.suit, game.turn = ["5D"], "D", 2
     game._start_history()
     with pytest.raises(GameError):
-        game.apply(2, {"type": "draw"})  # JD can go
+        game.apply(2, {"type": "draw", "end": True})  # JD can go
     game.hands[2] = ["9C", "QS", "3S"]
     game._start_history()
-    game.apply(2, {"type": "draw"})
+    game.apply(2, {"type": "draw", "end": True})
     held = beliefs(game, 1)[2]
     assert sorted(map(len, held)) == [0, 1, 1, 1]  # the new card could be anything
     for seed in range(50):
@@ -185,7 +185,7 @@ def test_wrong_hunch_is_dropped():
     game.hands = {1: ["5H", "6C"], 2: ["9D", "10D"]}
     game.discard, game.suit, game.turn = ["5D"], "D", 2
     game._start_history()
-    game.apply(2, {"type": "draw"})  # holding diamonds all along
+    game.apply(2, {"type": "draw", "end": True})  # holding diamonds all along
     assert [len(slot) for slot in beliefs(game, 1)[2]] == [1, 1, 0]
     game.hands[2][-1] = "KS"  # whatever was drawn
     game.apply(1, {"type": "play", "cards": ["5H"]})
@@ -199,7 +199,7 @@ def test_copy_is_separate():
     game = Switch(3, rng=random.Random(4))
     copy = game.copy()
     assert copy.snapshot() == game.snapshot()
-    copy.apply(copy.turn, {"type": "draw"})
+    copy.apply(copy.turn, {"type": "draw", "end": True})
     assert copy.snapshot() != game.snapshot()
 
 

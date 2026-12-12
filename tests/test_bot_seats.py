@@ -182,7 +182,7 @@ def test_bot_plays_over_websockets(client, monkeypatch):
         ws.send_json({"type": "start"})
         state = recv(ws, "state")
         if state["data"]["turn"] == 1:
-            ws.send_json({"type": "action", "action": {"type": "draw"}})
+            ws.send_json({"type": "action", "action": {"type": "draw", "end": True}})
             recv(ws, "state")
         state = recv(ws, "state")  # sent by the server on its own, once the bot has moved
         assert state["data"]["log"][-1]["player"] == 2

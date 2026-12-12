@@ -185,6 +185,9 @@ class Switch(BaseGame):
         # "Cards!" has to be called during the turn before the one you go out on
         self.calling = False  # the player whose turn it is has called this turn
         self.called = set()  # players who called on their last turn
+        # the player whose turn it is has picked up and can call cards on what they got,
+        # before pressing Done to end their turn
+        self.drawn = False
         self._start_history()
 
     def _start_history(self):
@@ -211,15 +214,23 @@ class Switch(BaseGame):
         if not isinstance(action, dict):
             raise GameError("Invalid action")
         kind = action.get("type")
+        if self.drawn and kind not in ("call", "done"):
+            raise GameError("You picked up: press Cards! or Done")
         if kind == "play":
             self._play(player, action.get("cards"), action.get("suit"))
         elif kind == "draw":
-            self._draw_instead(player)
+            self._draw_instead(player, end=action.get("end") is True)
         elif kind == "call":
             if self.calling:
                 raise GameError("You already called cards")
             self.calling = True
             self._log(player, "called cards!")
+            if self.drawn:  # nothing else to do after picking up, so the turn ends
+                self._advance()
+        elif kind == "done":
+            if not self.drawn:
+                raise GameError("Nothing to finish")
+            self._advance()
         else:
             raise GameError("Invalid action")
 
@@ -234,6 +245,7 @@ class Switch(BaseGame):
             "pending": dict(self.pending) if self.pending else None,
             "calling": self.calling,
             "called": sorted(self._called_now()),
+            "drawn": self.drawn,
             "turn": self.turn,
             "next": None if self.over else self._next(self.turn),
             "direction": self.direction,
@@ -295,6 +307,7 @@ class Switch(BaseGame):
             "log": list(self.log),
             "calling": self.calling,
             "called": sorted(self.called),
+            "drawn": self.drawn,
         }
 
     def copy(self, rng=None):
@@ -341,6 +354,7 @@ class Switch(BaseGame):
         game.log = deque(data["log"], maxlen=LOG_LENGTH)
         game.calling = data["calling"]
         game.called = set(data["called"])
+        game.drawn = data.get("drawn", False)  # games saved before the pause after a pick-up
         game._start_history()
         if set(game.hands) != set(range(1, game.num_players + 1)):
             raise GameError("Saved hands don't match the players")
@@ -454,9 +468,14 @@ class Switch(BaseGame):
         self._advance(skips=skips)  # a real go, so it uses up a call like any other
 
     def timeout(self, player):
-        self._draw_instead(player, timed_out=True)
+        if self.drawn:
+            self._advance()
+        else:
+            self._draw_instead(player, timed_out=True)
 
-    def _draw_instead(self, player, timed_out=False):
+    def _draw_instead(self, player, timed_out=False, end=False):
+        """Pick up instead of playing. Unless end is set (or time ran out), a player who got
+        cards keeps the turn, so they can call cards on them before pressing Done."""
         pending = self.pending
         if pending and pending["kind"] == SKIP:
             left = pending["count"] - 1  # the rest of the skips move on to the next player
@@ -481,6 +500,9 @@ class Switch(BaseGame):
             got = self._draw(player, 1, without)
             text = "picked up a card" if got else "couldn't pick up, no cards left"
             self._log(player, "ran out of time and " + text if timed_out else text)
+        if got and not timed_out and not end and not self.calling:
+            self.drawn = True
+            return
         self._advance()
 
     def _incoming(self):
@@ -581,6 +603,7 @@ class Switch(BaseGame):
         elif not missed:
             self.called.discard(player)
         self.calling = False
+        self.drawn = False
         player = self._next(player)
         for _ in range(skips):
             self._log(player, "missed a turn")

@@ -360,7 +360,8 @@ def test_cards_mistakes_come_back_with_a_pick_up(player, live_server):
 def test_cards_only_playable_ones_light_up_and_drawing_passes(player, live_server):
     (ann, bob), _ = cards_game(player, live_server, ["Ann", "Bob"],
                                {1: ["5S", "KD"], 2: ["9C"]}, top="4S", pile=["7H", "3C"])
-    expect(card(ann, "K♦")).to_have_class("sw-card dim")  # mistakes aren't allowed by default  # can't go on 4♠
+    # mistakes aren't allowed by default, so a card that can't go is dimmed
+    expect(card(ann, "K♦")).to_have_class("sw-card dim")  # can't go on 4♠
     card(ann, "5♠").click()
     expect(card(ann, "5♠")).to_contain_text("1")  # shows the order cards will be played in
     ann.locator("[data-play]").click()

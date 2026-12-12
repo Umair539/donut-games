@@ -346,7 +346,8 @@ def test_game_carries_on_through_a_server_restart(player, live_server):
 
 def test_cards_mistakes_come_back_with_a_pick_up(player, live_server):
     (ann, bob), _ = cards_game(player, live_server, ["Ann", "Bob"],
-                               {1: ["5S", "KD"], 2: ["9C"]}, top="4S", pile=["7H"])
+                               {1: ["5S", "KD"], 2: ["9C"]}, top="4S", pile=["7H"],
+                               toggles=["Allowed, good cards stay"])
     expect(card(ann, "K♦")).not_to_have_class("sw-card dim")  # nothing gives it away
     card(ann, "K♦").click()
     ann.locator("[data-play]").click()
@@ -358,9 +359,8 @@ def test_cards_mistakes_come_back_with_a_pick_up(player, live_server):
 
 def test_cards_only_playable_ones_light_up_and_drawing_passes(player, live_server):
     (ann, bob), _ = cards_game(player, live_server, ["Ann", "Bob"],
-                               {1: ["5S", "KD"], 2: ["9C"]}, top="4S", pile=["7H", "3C"],
-                               toggles=["Not allowed"])
-    expect(card(ann, "K♦")).to_have_class("sw-card dim")  # can't go on 4♠
+                               {1: ["5S", "KD"], 2: ["9C"]}, top="4S", pile=["7H", "3C"])
+    expect(card(ann, "K♦")).to_have_class("sw-card dim")  # mistakes aren't allowed by default  # can't go on 4♠
     card(ann, "5♠").click()
     expect(card(ann, "5♠")).to_contain_text("1")  # shows the order cards will be played in
     ann.locator("[data-play]").click()
@@ -373,8 +373,24 @@ def test_cards_only_playable_ones_light_up_and_drawing_passes(player, live_serve
     bob.locator("[data-draw]").click()
     expect(bob.locator(".sw-card")).to_have_count(2)  # picked up the 3♣
     expect(card(bob, "3♣")).to_be_visible()
+    expect(status(bob)).to_contain_text("press Cards!")  # still Bob's turn, to call or finish
+    expect(bob.locator("[data-draw]")).to_have_text("Done")
+    bob.locator("[data-draw]").click()
     expect(status(ann)).to_contain_text("Your turn")
     expect(ann.locator(".sw-player", has_text="Bob")).to_contain_text("2")
+
+
+def test_cards_calling_after_picking_up_ends_the_turn(player, live_server):
+    (ann, bob), _ = cards_game(player, live_server, ["Ann", "Bob"],
+                               {1: ["5S"], 2: ["9C"]}, top="4S", pile=["7H"])
+    expect(ann.locator("[data-draw]")).to_have_text("Pick up")
+    ann.locator("[data-draw]").click()
+    expect(ann.locator("[data-draw]")).to_have_text("Done")
+    expect(ann.locator("[data-play]")).to_be_hidden()
+    ann.locator("[data-call]").click()
+    expect(status(bob)).to_contain_text("Your turn")
+    expect(status(ann)).to_contain_text("Bob's turn")
+    expect(bob.locator(".sw-player", has_text="Ann").locator(".sw-called")).to_have_count(1)
 
 
 def test_cards_ace_asks_for_a_suit(player, live_server):
